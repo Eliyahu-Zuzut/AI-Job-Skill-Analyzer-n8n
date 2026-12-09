@@ -5,7 +5,8 @@
 **ארכיטקטורה וכלים מרכזיים:** `n8n (Self-Hosted)` • `Google Gemini 3.5 Flash-Lite` • `Google Sheets API` • `Greenhouse & SmartRecruiters Official APIs` • `IMAP & SMTP Email Automation` • `JavaScript`
 
 📄 **[לצפייה והורדת קובץ התהליך המלא לייבוא ב-`n8n` (`JSON`)](Analyze%20Israel%20job%20skills%20and%20send%20match%20alerts.json)**  
-🖼️ **[לצפייה בתרשים הזרימה המלא של המערכת (`PNG`)](Screenshot%20N8N.png)**
+🖼️ **[לצפייה בתרשים הזרימה המלא של המערכת (`PNG`)](Screenshot%20N8N.png)**  
+🌐 **[למעבר למאגר הפרויקט באנגלית (`AI-Job-Skill-Analyzer-n8n-EN`)](https://github.com/Eliyahu-Zuzut/AI-Job-Skill-Analyzer-n8n-EN)**
 
 ---
 
