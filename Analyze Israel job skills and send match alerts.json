@@ -1,0 +1,1762 @@
+{
+  "name": "Analyze Israel job skills and send match alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Job Skill Analyzer (משרות בישראל)",
+        "formDescription": "הדבק כאן משרת Data / Product / Marketing Analyst בישראל לבדיקת אחוז התאמה מול קורות החיים, עדכון המיומנויות החסרות במאגר הלמידה ב-Google Sheets, וקבלת עדכון במייל עם קישור ישיר להגשה.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "שם המשרה (Job Title)",
+              "fieldName": "jobTitle",
+              "placeholder": "למשל: Product Analyst / Marketing Analyst / Data Analyst",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "שם החברה (Company)",
+              "fieldName": "company",
+              "placeholder": "למשל: Similarweb / Riskified / Monday.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "מיקום המשרה בישראל",
+              "fieldName": "location",
+              "placeholder": "למשל: תל אביב (היברידי) / הרצליה / ירושלים",
+              "defaultValue": "תל אביב / ישראל"
+            },
+            {
+              "fieldLabel": "קישור ישיר למשרה להגשה (Job URL)",
+              "fieldName": "jobUrl",
+              "placeholder": "https://...",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "תיאור ודרישות המשרה המלאות",
+              "fieldType": "textarea",
+              "fieldName": "jobDescription",
+              "placeholder": "הדבק כאן את כל טקסט המשרה והדרישות הטכניות...",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "נתח משרה ועדכן במאגר הלמידה",
+          "path": "job-skill-analyzer"
+        }
+      },
+      "id": "71b2b0ad-1a94-4496-9cd0-fb91e333bf69",
+      "name": "Submit job via form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        976,
+        336
+      ],
+      "webhookId": "fc35278b-c9f2-49c6-8f79-8fa9dfaa19bf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "job-id",
+              "name": "jobId",
+              "type": "string",
+              "value": "={{ ($json?.postingUrl ?? $json?.absolute_url ?? $json?.jobId ?? $json?.jobUrl ?? ((($json?.company?.name ?? $json?.company_name ?? $json?.company ?? \"il-company\") + \"-\" + ($json?.jobTitle ?? $json?.title ?? $json?.name ?? \"analyst\")))).toString().trim() }}"
+            },
+            {
+              "id": "job-title",
+              "name": "jobTitle",
+              "type": "string",
+              "value": "={{ ($json?.jobTitle ?? $json?.title ?? $json?.name ?? \"Data Analyst\").toString().replace(/&#8211;/g, \"-\").replace(/&#8217;|&#39;/g, \"'\").replace(/&#038;|&amp;/g, \"&\").trim() }}"
+            },
+            {
+              "id": "company-name",
+              "name": "company",
+              "type": "string",
+              "value": "={{ ($json?.company?.name ?? $json?.company_name ?? (typeof $json?.company === \"string\" ? $json.company : \"\") ?? \"\").toString().trim() }}"
+            },
+            {
+              "id": "job-location",
+              "name": "location",
+              "type": "string",
+              "value": "={{ ($json?.location?.fullLocation ?? $json?.location?.city ?? $json?.location?.name ?? (typeof $json?.location === \"string\" ? $json.location : \"\") ?? \"ישראל\").toString().replace(/,\\s*,/g, \",\").trim() }}"
+            },
+            {
+              "id": "job-url",
+              "name": "jobUrl",
+              "type": "string",
+              "value": "={{ ($json?.postingUrl ?? $json?.absolute_url ?? $json?.jobUrl ?? $json?.applyUrl ?? \"\").toString().trim() }}"
+            },
+            {
+              "id": "job-desc",
+              "name": "jobDescription",
+              "type": "string",
+              "value": "={{ ([ $json?.jobDescription, $json?.content, $json?.jobAd?.sections?.companyDescription?.text, $json?.jobAd?.sections?.jobDescription?.text, $json?.jobAd?.sections?.qualifications?.text, $json?.jobAd?.sections?.additionalInformation?.text ].filter(Boolean).join(\"\\n\\n\").toString().replace(/&lt;/g, \"<\").replace(/&gt;/g, \">\").replace(/&quot;/g, \"\\\"\").replace(/&#39;|&#8217;/g, \"'\").replace(/&#8211;/g, \"-\").replace(/&nbsp;/g, \" \").replace(/&amp;/g, \"&\").replace(/<[^>]+>/g, \" \").replace(/\\s+/g, \" \").trim()).slice(0, 5500) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "15703f5a-d0b0-4111-8368-513416b2e358",
+      "name": "Normalize job details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1216,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=Job Title: {{ $(\"Normalize job details\").item.json.jobTitle }}\nCompany (if provided): {{ $(\"Normalize job details\").item.json.company }}\nLocation hint: {{ $(\"Normalize job details\").item.json.location }}\nJob URL: {{ $(\"Normalize job details\").item.json.jobUrl }}\n\nJob Description:\n{{ $(\"Normalize job details\").item.json.jobDescription }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\"matchScore\":84,\"companyName\":\"Mize\",\"locationInIsrael\":\"תל אביב (היברידי)\",\"isLocatedInIsrael\":true,\"matchedSkills\":[\"SQL\",\"BigQuery\",\"Power BI\",\"Python\",\"A/B Testing\"],\"missingSkills\":[{\"skillName\":\"Amplitude\",\"category\":\"Product Analytics\",\"miniSyllabus\":\"הגדרת אירועי מוצר, ניתוח משפכי המרה (Funnels), Cohorts ושימור משתמשים (Retention)\",\"miniProject\":\"בניית דשבורד Funnel & Retention מנתוני אירועי משתמשים והצגת 3 תובנות עסקיות\",\"resources\":\"Amplitude Academy (קורס רשמי חינמי)\"}],\"fitSummary\":\"התאמה מצוינת לתפקיד בזכות הניסיון ב-SQL, BigQuery, Power BI ו-Python. בהגשה הידנית כדאי להבליט בניית דשבורדים עסקיים והגדרת KPIs.\"}",
+        "options": {
+          "systemPromptTemplate": "אתה מנתח משרות וקריירה מומחה וקפדן עבור המועמד (Data Analyst המכוון למשרות איכותיות ורציניות בלבד של Data Analyst, BI Analyst, Product Analyst, Marketing Analyst ו-Business Analyst בישראל בלבד).\n\nפרופיל קורות החיים של המועמד (יש להתאים אישית לפני הפעלה):\n- ניסיון תעסוקתי (~2 שנים): ניסיון מעשי כ-Data Analyst בבניית ושדרוג דשבורדים דינמיים, תחקור נתונים ארגוניים, זיהוי חריגים, אוטומציה וניהול בקשות BI חוצות-ארגון.\n- מיומנויות טכניות קיימות: SQL (CTEs, Window Functions, Joins, Aggregations), GoogleSQL BigQuery, Power BI (Power Query ETL, DAX), Google Looker Studio, Python (Pandas, NumPy, Matplotlib), Advanced Excel, Google Sheets, A/B Testing, Statistical Analysis, Agentic AI & Task Automation, KPI Definition, Strategic Modeling & Data Storytelling.\n- השכלה והכשרה: הכשרה מקצועית מלאה ב-Data Analytics & BI.\n\nמשימתך וכללי ניקוד קשיחים לכל משרה:\n1. אימות מיקום בישראל (isLocatedInIsrael): החזר true אך ורק אם המשרה ממוקמת בישראל (תל אביב, הרצליה, רמת גן, גבעתיים, פתח תקווה, ירושלים, חיפה, רעננה, רחובות, נתניה, או היברידי/מרחוק מישראל). אם המשרה בחו\"ל בלבד — החזר false.\n2. חילוץ חברה ומיקום: חלץ ל-companyName את שם החברה המדויק, ול-locationInIsrael את העיר בישראל בעברית.\n3. חישוב matchScore קפדני וסינון משרות מגוחכות/לא מתאימות (0 עד 100):\n   - פסילת משרות מגוחכות / \"אנליסט רק בשם\" (ציון מקסימלי 35): אם התפקיד בפועל הוא שירות לקוחות, תמיכה טכנית, אדמיניסטרציה, בק-אופיס, הזנת נתונים ידנית, הנהלת חשבונות/שכר, מכירות טלפוניות, או מודעה דלה ומעורפלת ללא ליבת דאטה אמיתית (SQL / BI / Python / Product או Marketing Analytics) — תן ציון עד 35 בלבד.\n   - תקרת בכירות ופערי ניסיון (ציון מקסימלי 65): אם המשרה דורשת מפורשות חובה של 5 שנות ניסיון ומעלה (5+ years), או ניהול עובדים (Team Lead / Manager / Head of), או תואר שני/דוקטורט מחקרי חובה — הגבל את matchScore למקסימום 65 (כך שהמיומנויות עדיין ילמדו למאגר הלמידה, אך לא תישלח התראת שווא במייל).\n   - ציון התאמה גבוה להתראה (78 עד 100): שמור אך ורק למשרות אנליסט רציניות ואיכותיות בישראל המתאימות ל-0 עד 4 שנות ניסיון, עם תחומי אחריות ודרישות דאטה ברורות שבהן הניסיון של המועמד ב-SQL, כלי BI, BigQuery ו-Python נותן סיכוי אמיתי וגבוה להתקבל.\n4. מיומנויות תואמות (matchedSkills): פרט רק מיומנויות מהמשרה שבאמת מופיעות בפרופיל של המועמד.\n5. מיומנויות חסרות ללמידה (missingSkills): חלץ עד 3 כלים או שיטות מרכזיים שנדרשים במשרה וחסרים למועמד (כגון Amplitude, Mixpanel, GA4, Tableau, dbt, Airflow, Snowflake, Marketing Attribution) — לכל מיומנות כתוב בעברית קטגוריה, מיני-סילבוס פרקטי, רעיון למיני-פרויקט לתיק העבודות, ומשאב למידה חינמי מומלץ.\n6. סיכום פרקטי (fitSummary): 2 משפטים בעברית — למה המשרה מתאימה (או למה הציון הוגבל בגלל שנות ניסיון/אופי תפקיד) ומה להדגיש בהגשה ישירה באתר החברה.",
+          "batching": {
+            "batchSize": 1,
+            "delayBetweenBatches": 10000
+          }
+        }
+      },
+      "id": "39d69f44-43dc-4026-a964-6c3d9f36ec92",
+      "name": "Analyze job fit and skill gaps",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        -544
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0.2
+        }
+      },
+      "id": "9ac52c2a-534f-4d06-92d7-0bc5aac42dd1",
+      "name": "Gemini Flash model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1424,
+        -288
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini API Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker",
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מאגר למידה"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "מיומנות"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": true,
+              "display": true,
+              "displayName": "מיומנות",
+              "id": "מיומנות",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "קטגוריה",
+              "id": "קטגוריה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "משרות שדרשו",
+              "id": "משרות שדרשו",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "סטטוס מעקב",
+              "id": "סטטוס מעקב",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "מיני סילבוס",
+              "id": "מיני סילבוס",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "רעיון למיני פרויקט",
+              "id": "רעיון למיני פרויקט",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "משאבי למידה",
+              "id": "משאבי למידה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "תאריך עדכון",
+              "id": "תאריך עדכון",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "\"מיני סילבוס\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"מיני סילבוס\"] }}",
+            "\"משאבי למידה\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"משאבי למידה\"] }}",
+            "\"משרות שדרשו\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"משרות שדרשו\"] }}",
+            "\"סטטוס מעקב\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"סטטוס מעקב\"] }}",
+            "\"רעיון למיני פרויקט\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"רעיון למיני פרויקט\"] }}",
+            "\"תאריך עדכון\"": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"תאריך עדכון\"] }}",
+            "מיומנות": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"מיומנות\"] }}",
+            "קטגוריה": "={{ $(\"Merge skill frequency & preserve status\").item.json[\"קטגוריה\"] }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "70e97f28-d46e-4319-a1b0-ca534351adda",
+      "name": "Upsert skill knowledge base",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3296,
+        32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "score-gte-70",
+              "leftValue": "={{ Number($(\"Analyze job fit and skill gaps\").item.json.output.matchScore) }}",
+              "rightValue": 78,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "4e35f513-84b8-4c68-92f2-7181afc5709c",
+      "name": "Check match score >= 78%",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2464,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מעקב הגשות"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "מזהה משרה"
+          ],
+          "value": {
+            "מזהה משרה": "={{ $(\"Normalize job details\").item.json.jobId }}",
+            "תאריך בדיקה": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+            "תפקיד": "={{ $(\"Normalize job details\").item.json.jobTitle }}",
+            "חברה": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.companyName || $(\"Normalize job details\").item.json.company || \"חברה בישראל\") + \" (\" + ($(\"Analyze job fit and skill gaps\").item.json.output.locationInIsrael || \"ישראל\") + \")\" }}",
+            "ציון התאמה": "={{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore }}",
+            "סטטוס הגשה": "מתאימה להגשה ישירה (78%+) - נשלחה התראה במייל",
+            "מייל להגשה": "",
+            "קישור למשרה": "={{ $(\"Normalize job details\").item.json.jobUrl }}",
+            "מיומנויות תואמות": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.matchedSkills || []).join(\", \") }}",
+            "מיומנויות חסרות": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.missingSkills || []).map(s => s.skillName).join(\", \") }}",
+            "מכתב מקדים": "={{ $(\"Analyze job fit and skill gaps\").item.json.output.fitSummary }}"
+          },
+          "schema": [
+            {
+              "id": "מזהה משרה",
+              "displayName": "מזהה משרה",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "תאריך בדיקה",
+              "displayName": "תאריך בדיקה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "תפקיד",
+              "displayName": "תפקיד",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "חברה",
+              "displayName": "חברה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ציון התאמה",
+              "displayName": "ציון התאמה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "סטטוס הגשה",
+              "displayName": "סטטוס הגשה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מייל להגשה",
+              "displayName": "מייל להגשה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "קישור למשרה",
+              "displayName": "קישור למשרה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מיומנויות תואמות",
+              "displayName": "מיומנויות תואמות",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מיומנויות חסרות",
+              "displayName": "מיומנויות חסרות",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מכתב מקדים",
+              "displayName": "מכתב מקדים",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b0db558-cd4a-43df-953d-fd3555036782",
+      "name": "Log matching job to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        752
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מעקב הגשות"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "מזהה משרה"
+          ],
+          "value": {
+            "מזהה משרה": "={{ $(\"Normalize job details\").item.json.jobId }}",
+            "תאריך בדיקה": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+            "תפקיד": "={{ $(\"Normalize job details\").item.json.jobTitle }}",
+            "חברה": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.companyName || $(\"Normalize job details\").item.json.company || \"חברה בישראל\") + \" (\" + ($(\"Analyze job fit and skill gaps\").item.json.output.locationInIsrael || \"ישראל\") + \")\" }}",
+            "ציון התאמה": "={{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore }}",
+            "סטטוס הגשה": "מתחת לרף ההתראה (78%) - המיומנויות נשמרו למאגר הלמידה",
+            "מייל להגשה": "",
+            "קישור למשרה": "={{ $(\"Normalize job details\").item.json.jobUrl }}",
+            "מיומנויות תואמות": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.matchedSkills || []).join(\", \") }}",
+            "מיומנויות חסרות": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.missingSkills || []).map(s => s.skillName).join(\", \") }}",
+            "מכתב מקדים": "={{ $(\"Analyze job fit and skill gaps\").item.json.output.fitSummary }}"
+          },
+          "schema": [
+            {
+              "id": "מזהה משרה",
+              "displayName": "מזהה משרה",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "תאריך בדיקה",
+              "displayName": "תאריך בדיקה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "תפקיד",
+              "displayName": "תפקיד",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "חברה",
+              "displayName": "חברה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "ציון התאמה",
+              "displayName": "ציון התאמה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "סטטוס הגשה",
+              "displayName": "סטטוס הגשה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מייל להגשה",
+              "displayName": "מייל להגשה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "קישור למשרה",
+              "displayName": "קישור למשרה",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מיומנויות תואמות",
+              "displayName": "מיומנויות תואמות",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מיומנויות חסרות",
+              "displayName": "מיומנויות חסרות",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "מכתב מקדים",
+              "displayName": "מכתב מקדים",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7afeaf75-2fa2-4ac6-9b76-8f8287af76c0",
+      "name": "Log sub-78% job to tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2688,
+        944
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce",
+        "misfireGraceSeconds": 43200
+      },
+      "id": "b3e1192d-80ea-4003-89ab-66b5034c51f8",
+      "name": "Daily job scan schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -448,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtHour": 9
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce",
+        "misfireGraceSeconds": 43200
+      },
+      "id": "f272915b-f69d-425c-adeb-994e9da0c4c5",
+      "name": "Weekly report schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -448,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מאגר למידה"
+        },
+        "options": {}
+      },
+      "id": "835922b6-58b4-4aca-bcab-b7516f497969",
+      "name": "Read skill knowledge base",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -64,
+        704
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(item => item.json);\nconst openSkills = rows\n  .filter(r => r['מיומנות'] && String(r['סטטוס מעקב'] ?? '').trim() !== 'הושלם')\n  .map(r => {\n    const jobsText = String(r['משרות שדרשו'] ?? '').trim();\n    const m = jobsText.match(/^\\[(\\d+)\\s*משר/);\n    const pipeCount = jobsText ? jobsText.replace(/^\\[\\d+\\s*משר[^\\]]*\\]\\s*/, '').split(/\\s*\\|\\s*/).filter(Boolean).length : 0;\n    const demandCount = m ? Number(m[1]) : Math.max(1, pipeCount);\n    return { ...r, demandCount };\n  })\n  .sort((a, b) => b.demandCount - a.demandCount);\n\nif (openSkills.length === 0) {\n  return [];\n}\nreturn [{\n  json: {\n    totalOpenSkills: openSkills.length,\n    skillsSummaryJson: JSON.stringify(openSkills, null, 2)\n  }\n}];"
+      },
+      "id": "6543c08b-ca07-420d-96ee-80ef82b451ba",
+      "name": "Rank top recurring skills",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=Open skills from learning knowledge base ({{ $(\"Rank top recurring skills\").item.json.totalOpenSkills }} skills):\n{{ $(\"Rank top recurring skills\").item.json.skillsSummaryJson }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\"top3HotSkills\":\"1. dbt | 2. Apache Airflow | 3. Tableau\",\"weeklyActionTask\":\"השלם את מודול המבוא של dbt ובנה מודל SQL ראשון מעל BigQuery\",\"recommendedResources\":\"dbt Fundamentals + תיעוד BigQuery הרשמי\",\"weeklyReportHtml\":\"<div dir=\\\"rtl\\\"><h2>דוח מיקוד שבועי</h2></div>\"}",
+        "options": {
+          "systemPromptTemplate": "אתה מנטור קריירה אישי עבור מועמד לתפקידי Data / Product / Marketing Analyst. מתוך רשימת המיומנויות הפתוחות במאגר הלמידה שלו (המדורגות לפי תדירות הביקוש בשוק), בחר את \"טופ 3 המיומנויות החמות השבוע\", גבש משימה שבועית פרקטית אחת ממוקדת לביצוע השבוע, המלץ על משאבי למידה חינמיים מעולים, ועצב ב-weeklyReportHtml דוח שבועי מעוצב וברור בעברית (HTML עם dir=\"rtl\")."
+        }
+      },
+      "id": "f9732e12-9cac-42bc-bb45-21e614128d85",
+      "name": "Generate weekly focus syllabus",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        384,
+        704
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 3072,
+          "temperature": 0.3
+        }
+      },
+      "id": "a7b0fe89-a5e9-45d6-802e-4d06ac8c303f",
+      "name": "Gemini model for weekly report",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        928
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini API Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "דוחות שבועיים"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "תאריך דוח": "={{ $now.toFormat(\"yyyy-MM-dd\") }}",
+            "טופ 3 מיומנויות חמות": "={{ $(\"Generate weekly focus syllabus\").item.json.output.top3HotSkills }}",
+            "משימה שבועית": "={{ $(\"Generate weekly focus syllabus\").item.json.output.weeklyActionTask }}",
+            "משאבי למידה מומלצים": "={{ $(\"Generate weekly focus syllabus\").item.json.output.recommendedResources }}",
+            "תוכן הדוח המלא": "={{ $(\"Generate weekly focus syllabus\").item.json.output.weeklyReportHtml }}"
+          },
+          "schema": [
+            {
+              "id": "תאריך דוח",
+              "displayName": "תאריך דוח",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "טופ 3 מיומנויות חמות",
+              "displayName": "טופ 3 מיומנויות חמות",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "משימה שבועית",
+              "displayName": "משימה שבועית",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "משאבי למידה מומלצים",
+              "displayName": "משאבי למידה מומלצים",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "תוכן הדוח המלא",
+              "displayName": "תוכן הדוח המלא",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e8a46c2-3811-4bb5-b9d0-e3332f891967",
+      "name": "Save weekly report archive",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        608
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "AI Job Agent <your-email@example.com>",
+        "toEmail": "your-email@example.com",
+        "subject": "=[סוכן משרות ישראל] משרה מתאימה להגשה ({{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore }}%) - {{ $(\"Normalize job details\").item.json.jobTitle }} ב-{{ $(\"Analyze job fit and skill gaps\").item.json.output.companyName || $(\"Normalize job details\").item.json.company || \"ישראל\" }}",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:1.7;color:#1e293b;max-width:680px;\"><h2 style=\"color:#0284c7;\">נמצאה משרה מתאימה עבורך בישראל ({{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore }}% התאמה)</h2><p><strong>תפקיד:</strong> {{ $(\"Normalize job details\").item.json.jobTitle }}<br><strong>חברה:</strong> {{ $(\"Analyze job fit and skill gaps\").item.json.output.companyName || $(\"Normalize job details\").item.json.company || \"חברת הייטק בישראל\" }}<br><strong>מיקום בישראל:</strong> {{ $(\"Analyze job fit and skill gaps\").item.json.output.locationInIsrael || $(\"Normalize job details\").item.json.location || \"ישראל\" }}<br><strong>ציון התאמה לקורות החיים:</strong> {{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore }}%</p><p style=\"margin:18px 0;\"><a href=\"{{ $(\"Normalize job details\").item.json.jobUrl }}\" style=\"background:#0284c7;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;\">לצפייה במשרה והגשה עצמאית לחץ כאן</a></p><p><strong>למה המשרה מתאימה לך ומה להדגיש בהגשה:</strong><br>{{ $(\"Analyze job fit and skill gaps\").item.json.output.fitSummary }}</p><p><strong>מיומנויות תואמות שכבר יש לך:</strong> {{ ($(\"Analyze job fit and skill gaps\").item.json.output.matchedSkills || []).join(\", \") }}<br><strong>מיומנויות נדרשות במשרה שנוספו למאגר הלמידה שלך:</strong> {{ ($(\"Analyze job fit and skill gaps\").item.json.output.missingSkills || []).map(s => s.skillName).join(\", \") || \"אין חוסרים מהותיים\" }}</p><hr style=\"border:none;border-top:1px solid #e2e8f0;margin:16px 0;\"><p style=\"font-size:13px;\"><a href=\"https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit\">לצפייה בטבלת המשרות ובמאגר הלמידה המעודכן ב-Google Sheets</a></p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fe450a7c-cf9f-4eeb-a84a-91f95f2563c8",
+      "name": "Send matching job email alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2912,
+        752
+      ],
+      "webhookId": "1eadc207-1ca3-44bf-82c8-55cd4fce2422",
+      "credentials": {
+        "smtp": {
+          "id": "YOUR_SMTP_CREDENTIAL_ID",
+          "name": "SMTP Email Account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fromEmail": "AI Job Agent <your-email@example.com>",
+        "toEmail": "your-email@example.com",
+        "subject": "=[סוכן משרות] דוח מיקוד שבועי ללמידה - {{ $now.toFormat(\"dd/MM/yyyy\") }}",
+        "html": "={{ $(\"Generate weekly focus syllabus\").item.json.output.weeklyReportHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "462dc54c-1331-485d-9444-7d5bc6a198fd",
+      "name": "Send weekly focus report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        736,
+        800
+      ],
+      "executeOnce": true,
+      "webhookId": "0a5c9159-df3b-4b57-949d-a0e71e23dcfb",
+      "credentials": {
+        "smtp": {
+          "id": "YOUR_SMTP_CREDENTIAL_ID",
+          "name": "SMTP Email Account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "a81dbfeb-db5f-4b40-999a-f089023d93f4",
+      "name": "Run scan manually anytime",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker",
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מעקב הגשות"
+        },
+        "options": {}
+      },
+      "id": "4a1df452-3659-4a08-81b8-bdac4544dc3d",
+      "name": "Read analyzed jobs from tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -240,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "is-il",
+              "leftValue": "={{ Boolean($(\"Analyze job fit and skill gaps\").item.json.output.isLocatedInIsrael) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": true
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7feb786b-ed83-4a86-a76c-592549964392",
+      "name": "Confirm job is in Israel",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2368,
+        -576
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker",
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מעקב הגשות"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "מזהה משרה"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": true,
+              "display": true,
+              "displayName": "מזהה משרה",
+              "id": "מזהה משרה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "תאריך בדיקה",
+              "id": "תאריך בדיקה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "תפקיד",
+              "id": "תפקיד",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "חברה",
+              "id": "חברה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "ציון התאמה",
+              "id": "ציון התאמה",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "סטטוס הגשה",
+              "id": "סטטוס הגשה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "מייל להגשה",
+              "id": "מייל להגשה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "קישור למשרה",
+              "id": "קישור למשרה",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "מיומנויות תואמות",
+              "id": "מיומנויות תואמות",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "מיומנויות חסרות",
+              "id": "מיומנויות חסרות",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "מכתב מקדים",
+              "id": "מכתב מקדים",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "חברה": "={{ ($(\"Analyze job fit and skill gaps\").item.json.output.companyName || $(\"Normalize job details\").item.json.company || \"חברה מחו\\\"ל\") + \" (\" + ($(\"Analyze job fit and skill gaps\").item.json.output.locationInIsrael || $(\"Normalize job details\").item.json.location || \"מחוץ לישראל\") + \")\" }}",
+            "מזהה משרה": "={{ $(\"Normalize job details\").item.json.jobId }}",
+            "מיומנויות חסרות": "",
+            "מיומנויות תואמות": "",
+            "מייל להגשה": "",
+            "מכתב מקדים": "משרה זו זוהתה כממוקמת מחוץ לישראל ולכן דולגה אוטומטית.",
+            "סטטוס הגשה": "לא בישראל – דילוג",
+            "ציון התאמה": "={{ $(\"Analyze job fit and skill gaps\").item.json.output.matchScore ?? 0 }}",
+            "קישור למשרה": "={{ $(\"Normalize job details\").item.json.jobUrl }}",
+            "תאריך בדיקה": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+            "תפקיד": "={{ $(\"Normalize job details\").item.json.jobTitle }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "eecc25ed-d538-44d3-a323-ad3883619331",
+      "name": "Log non-Israel job to tracker",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2704,
+        272
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ep-list",
+              "name": "endpoints",
+              "type": "array",
+              "value": "={{ [{\"company\":\"Wix\",\"platform\":\"smartrecruiters\",\"slug\":\"Wix2\",\"apiUrl\":\"https://api.smartrecruiters.com/v1/companies/Wix2/postings?limit=100\"},{\"company\":\"Similarweb\",\"platform\":\"greenhouse\",\"slug\":\"similarweb\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/similarweb/jobs\"},{\"company\":\"AppsFlyer\",\"platform\":\"greenhouse\",\"slug\":\"appsflyer\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/appsflyer/jobs\"},{\"company\":\"Gong\",\"platform\":\"greenhouse\",\"slug\":\"gongio\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/gongio/jobs\"},{\"company\":\"Forter\",\"platform\":\"greenhouse\",\"slug\":\"forter\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/forter/jobs\"},{\"company\":\"JFrog\",\"platform\":\"greenhouse\",\"slug\":\"jfrog\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/jfrog/jobs\"},{\"company\":\"Riskified\",\"platform\":\"greenhouse\",\"slug\":\"riskified\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/riskified/jobs\"},{\"company\":\"Payoneer\",\"platform\":\"greenhouse\",\"slug\":\"payoneer\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/payoneer/jobs\"},{\"company\":\"Taboola\",\"platform\":\"greenhouse\",\"slug\":\"taboola\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/taboola/jobs\"},{\"company\":\"MyHeritage\",\"platform\":\"greenhouse\",\"slug\":\"myheritage\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/myheritage/jobs\"},{\"company\":\"Optimove\",\"platform\":\"greenhouse\",\"slug\":\"optimove\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/optimove/jobs\"},{\"company\":\"Yotpo\",\"platform\":\"greenhouse\",\"slug\":\"yotpo\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/yotpo/jobs\"},{\"company\":\"Via\",\"platform\":\"greenhouse\",\"slug\":\"via\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/via/jobs\"},{\"company\":\"Fireblocks\",\"platform\":\"greenhouse\",\"slug\":\"fireblocks\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/fireblocks/jobs\"},{\"company\":\"Transmit Security\",\"platform\":\"greenhouse\",\"slug\":\"transmitsecurity\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/transmitsecurity/jobs\"},{\"company\":\"Wolt Israel\",\"platform\":\"greenhouse\",\"slug\":\"wolt\",\"apiUrl\":\"https://boards-api.greenhouse.io/v1/boards/wolt/jobs\"}] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9e946883-38f8-4262-9c60-87b7d7c0365e",
+      "name": "Official Israeli career endpoints",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -32,
+        48
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "endpoints",
+        "options": {}
+      },
+      "id": "08d471fc-05f3-4d0d-86b0-a98a42c03039",
+      "name": "Split career endpoints",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        176,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.apiUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 12000
+        }
+      },
+      "id": "957fb6fd-b6fb-4585-b7e0-0c20a7338414",
+      "name": "Fetch official company jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        384,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const epItems = $('Split career endpoints').all().map(x => x.json);\nconst respItems = $input.all().map(x => x.json);\nconst trackerRows = $('Read analyzed jobs from tracker').all().map(x => x.json);\n\nconst seenSet = new Set();\nconst seenList = [];\nfor (const r of trackerRows) {\n  for (const key of ['מזהה משרה', 'קישור למשרה']) {\n    const val = String(r[key] ?? '').trim();\n    if (val) {\n      seenSet.add(val);\n      seenList.push(val);\n    }\n  }\n}\n\nconst ilLocRe = /\\b(israel|il|tel[- ]?aviv|tel[- ]?aviv[- ]?yafo|herzliya|ramat[- ]?gan|givatayim|jerusalem|petah[- ]?tikva|ra'?anana|haifa|netanya|bnei[- ]?brak|rehovot|yokneam|kfar[- ]?saba|hod[- ]?hasharon|beer[- ]?sheva|airport[- ]?city|modiin|holon|rishon)\\b|ישראל|תל אביב|הרצליה|ירושלים|רמת גן|פתח תקווה|חיפה|רעננה/i;\nconst incTitleRe = /\\b(data|product|marketing|growth|bi|business intelligence|business|decision|insights|revenue|monetization|ai)\\b.*\\banalyst\\b|\\banalyst\\b.*\\b(data|product|marketing|growth|bi|business|insights|ai)\\b/i;\nconst excTitleRe = /\\b(engineer|scientist|security|cyber|soc|fraud|legal|compliance|helpdesk|it support|technical support|customer support|call center|back office|administrative|bookkeeper|payroll|commission|compensation|financial|finance|accounting|tax|treasury|credit|real estate|forex|crypto trading|supply chain|procurement|hardware|laboratory|system analyst|systems analyst|is business analyst|intern unpaid|director|vp|vice president|head of|chief)\\b/i;\n\nconst byCompany = new Map();\nconst batchDedup = new Set();\n\nfor (let i = 0; i < respItems.length; i++) {\n  const meta = epItems[i] || {};\n  const body = respItems[i] || {};\n\n  if (Array.isArray(body.content)) {\n    for (const j of body.content) {\n      const id = String(j.id ?? '').trim();\n      const title = String(j.name ?? '').trim();\n      const locStr = [j.location?.country, j.location?.city, j.location?.fullLocation].filter(Boolean).join(' ');\n      if (!id || !(j.location?.country === 'il' || ilLocRe.test(locStr))) continue;\n      if (!incTitleRe.test(title) || excTitleRe.test(title)) continue;\n      const slugIdToken = `${meta.slug}/${id}`;\n      if (seenSet.has(id) || seenList.some(u => u.includes(slugIdToken)) || batchDedup.has(slugIdToken)) continue;\n      batchDedup.add(slugIdToken);\n      const list = byCompany.get(meta.company) || [];\n      list.push({\n        company: meta.company,\n        platform: 'smartrecruiters',\n        slug: meta.slug,\n        detailApiUrl: j.ref || `https://api.smartrecruiters.com/v1/companies/${meta.slug}/postings/${id}`,\n      });\n      byCompany.set(meta.company, list);\n    }\n  } else if (Array.isArray(body.jobs)) {\n    for (const j of body.jobs) {\n      const id = String(j.id ?? '').trim();\n      const title = String(j.title ?? '').trim();\n      const locStr = String(j.location?.name ?? '');\n      const ghUrl = String(j.absolute_url ?? '').trim();\n      if (!id || !ghUrl || !ilLocRe.test(locStr)) continue;\n      if (!incTitleRe.test(title) || excTitleRe.test(title)) continue;\n      if (seenSet.has(ghUrl) || seenList.some(u => u.includes(`/jobs/${id}`) || u.includes(`gh_jid=${id}`)) || batchDedup.has(ghUrl)) continue;\n      batchDedup.add(ghUrl);\n      const list = byCompany.get(meta.company) || [];\n      list.push({\n        company: meta.company,\n        platform: 'greenhouse',\n        slug: meta.slug,\n        detailApiUrl: `https://boards-api.greenhouse.io/v1/boards/${meta.slug}/jobs/${id}`,\n      });\n      byCompany.set(meta.company, list);\n    }\n  }\n}\n\nconst picked = [];\nconst queues = Array.from(byCompany.values());\nlet added = true;\nwhile (picked.length < 3 && added) {\n  added = false;\n  for (const q of queues) {\n    if (q.length > 0 && picked.length < 3) {\n      picked.push({ json: q.shift() });\n      added = true;\n    }\n  }\n}\nreturn picked;"
+      },
+      "id": "5370f96b-750c-44af-a63d-68df097c8048",
+      "name": "Filter & pick 3 serious new Israel jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.detailApiUrl }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "0da57999-b4ab-457c-bbff-e1d66981fb57",
+      "name": "Fetch full official job details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        864,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "options": {
+          "customEmailConfig": "[\"UNSEEN\", [\"OR\", [\"FROM\", \"linkedin.com\"], [\"OR\", [\"FROM\", \"drushim.co.il\"], [\"OR\", [\"FROM\", \"alljobs.co.il\"], [\"FROM\", \"gotfriends.co.il\"]]]]]",
+          "trackLastMessageId": true
+        }
+      },
+      "id": "28932123-69f6-459b-9935-eca556825844",
+      "name": "Read job alert emails (Gmail IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        320
+      ],
+      "disabled": true,
+      "notes": "חבר הרשאת IMAP עם סיסמת האפליקציה של Gmail (שרת imap.gmail.com, פורט 993, SSL/TLS) ולחץ Enable כדי לשאוב אוטומטית התראות משרות מ-LinkedIn, Drushim, AllJobs ו-GotFriends."
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker",
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מעקב הגשות"
+        },
+        "options": {}
+      },
+      "id": "3ab08ac7-a4aa-4977-a40b-21cd58bdc56d",
+      "name": "Read tracker for email alerts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -176,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const emails = $('Read job alert emails (Gmail IMAP)').all().map(x => x.json);\nconst trackerRows = $('Read tracker for email alerts').all().map(x => x.json);\nconst seenSet = new Set();\nfor (const r of trackerRows) {\n  for (const key of ['מזהה משרה', 'קישור למשרה']) {\n    const val = String(r[key] ?? '').trim();\n    if (val) seenSet.add(val);\n  }\n}\n\nconst results = [];\nconst patterns = [\n  { source: 'LinkedIn', re: /https?:\\/\\/(?:[a-z]{2,3}\\.)?linkedin\\.com\\/(?:comm\\/)?jobs\\/view\\/(\\d+)/gi, buildUrl: m => `https://www.linkedin.com/jobs/view/${m[1]}` },\n  { source: 'Drushim', re: /https?:\\/\\/(?:www\\.)?drushim\\.co\\.il\\/job\\/(\\d+)/gi, buildUrl: m => `https://www.drushim.co.il/job/${m[1]}` },\n  { source: 'AllJobs', re: /https?:\\/\\/(?:www\\.)?alljobs\\.co\\.il\\/Search\\/UploadSingle\\.aspx\\?[^\"'\\s<>]*JobID=(\\d+)/gi, buildUrl: m => `https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=${m[1]}` },\n  { source: 'GotFriends', re: /https?:\\/\\/(?:www\\.)?gotfriends\\.co\\.il\\/job[^\"'\\s<>]+/gi, buildUrl: m => m[0].split('&utm_')[0] },\n];\n\nfor (const em of emails) {\n  const rawBody = `${em.subject || ''}\\n${em.text || ''}\\n${em.html || ''}`;\n  const cleanText = String(em.text || em.html || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  for (const p of patterns) {\n    let match;\n    while ((match = p.re.exec(rawBody)) !== null && results.length < 3) {\n      const cleanUrl = p.buildUrl(match);\n      if (seenSet.has(cleanUrl)) continue;\n      seenSet.add(cleanUrl);\n      const idx = match.index;\n      const contextWindow = rawBody.slice(Math.max(0, idx - 350), Math.min(rawBody.length, idx + 450))\n        .replace(/<[^>]+>/g, ' ')\n        .replace(/\\s+/g, ' ')\n        .trim();\n      results.push({\n        json: {\n          jobId: cleanUrl,\n          jobUrl: cleanUrl,\n          jobTitle: String(em.subject || `משרת אנליסט מ-${p.source}`).replace(/^(Fwd:|FW:|הועבר:)\\s*/i, '').trim(),\n          company: p.source,\n          location: 'ישראל',\n          jobDescription: (contextWindow + '\\n\\n' + cleanText).slice(0, 4500),\n        }\n      });\n    }\n  }\n}\nreturn results;"
+      },
+      "id": "823590dc-9200-4c66-bc6b-031b71c4e6ea",
+      "name": "Extract jobs from LinkedIn & Drushim emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "AI Job Skill Analyzer & Learning Tracker",
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "מאגר למידה"
+        },
+        "options": {}
+      },
+      "id": "2d5f407f-3013-4f6c-ad23-b400db552910",
+      "name": "Read existing learning base",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2848,
+        32
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const existingRows = $('Read existing learning base').all().map(r => r.json);\nconst normItems = $('Normalize job details').all();\nconst aiItems = $('Analyze job fit and skill gaps').all();\n\nconst existingMap = new Map();\nfor (const row of existingRows) {\n  const name = String(row['מיומנות'] ?? '').trim();\n  if (name) existingMap.set(name.toLowerCase(), row);\n}\n\nconst upserts = new Map();\nconst nowStr = DateTime.now().toFormat('yyyy-MM-dd HH:mm');\n\nfor (let i = 0; i < aiItems.length; i++) {\n  const out = aiItems[i].json?.output;\n  if (!out || !Boolean(out.isLocatedInIsrael)) continue;\n\n  const normIdx = typeof aiItems[i].pairedItem?.item === 'number' ? aiItems[i].pairedItem.item : i;\n  const norm = normItems[normIdx]?.json || normItems[i]?.json || {};\n  const companyLabel = out.companyName || norm.company || 'ישראל';\n  const jobTag = `${norm.jobTitle || 'Analyst'} (${companyLabel})`;\n\n  for (const s of (out.missingSkills || [])) {\n    const rawName = String(s?.skillName ?? '').trim();\n    if (!rawName) continue;\n    const key = rawName.toLowerCase();\n    const existing = existingMap.get(key);\n\n    if (!upserts.has(key)) {\n      const prevJobsRaw = String(existing?.['משרות שדרשו'] ?? '').replace(/^\\[\\d+\\s*משר[^\\]]*\\]\\s*/, '').trim();\n      const prevJobs = prevJobsRaw ? prevJobsRaw.split(/\\s*\\|\\s*/).map(x => x.trim()).filter(Boolean) : [];\n      const savedStatus = String(existing?.['סטטוס מעקב'] ?? '').trim();\n      upserts.set(key, {\n        canonicalName: existing ? String(existing['מיומנות']).trim() : rawName,\n        category: String(s.category || existing?.['קטגוריה'] || 'Data & Analytics').trim(),\n        jobsList: prevJobs,\n        status: savedStatus || 'למידה',\n        miniSyllabus: String(existing?.['מיני סילבוס'] || s.miniSyllabus || '').trim(),\n        miniProject: String(existing?.['רעיון למיני פרויקט'] || s.miniProject || '').trim(),\n        resources: String(existing?.['משאבי למידה'] || s.resources || '').trim(),\n      });\n    }\n\n    const entry = upserts.get(key);\n    if (!entry.jobsList.includes(jobTag)) {\n      entry.jobsList.push(jobTag);\n    }\n  }\n}\n\nconst output = [];\nfor (const entry of upserts.values()) {\n  const n = entry.jobsList.length;\n  const prefix = n === 1 ? '[1 משרה]' : `[${n} משרות]`;\n  output.push({\n    json: {\n      'מיומנות': entry.canonicalName,\n      'קטגוריה': entry.category,\n      'משרות שדרשו': `${prefix} ${entry.jobsList.join(' | ')}`,\n      'סטטוס מעקב': entry.status,\n      'מיני סילבוס': entry.miniSyllabus,\n      'רעיון למיני פרויקט': entry.miniProject,\n      'משאבי למידה': entry.resources,\n      'תאריך עדכון': nowStr,\n    }\n  });\n}\nreturn output;"
+      },
+      "id": "15df9e09-9fc3-49c5-b81c-ade66d840cc9",
+      "name": "Merge skill frequency & preserve status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3072,
+        32
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Submit job via form": {
+      "main": [
+        [
+          {
+            "node": "Normalize job details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Flash model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze job fit and skill gaps",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly report schedule": {
+      "main": [
+        [
+          {
+            "node": "Read skill knowledge base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read skill knowledge base": {
+      "main": [
+        [
+          {
+            "node": "Rank top recurring skills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank top recurring skills": {
+      "main": [
+        [
+          {
+            "node": "Generate weekly focus syllabus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate weekly focus syllabus": {
+      "main": [
+        [
+          {
+            "node": "Save weekly report archive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send weekly focus report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini model for weekly report": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate weekly focus syllabus",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log matching job to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send matching job email alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily job scan schedule": {
+      "main": [
+        [
+          {
+            "node": "Read analyzed jobs from tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run scan manually anytime": {
+      "main": [
+        [
+          {
+            "node": "Read analyzed jobs from tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize job details": {
+      "main": [
+        [
+          {
+            "node": "Analyze job fit and skill gaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze job fit and skill gaps": {
+      "main": [
+        [
+          {
+            "node": "Confirm job is in Israel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm job is in Israel": {
+      "main": [
+        [
+          {
+            "node": "Check match score >= 78%",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read existing learning base",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log non-Israel job to tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read analyzed jobs from tracker": {
+      "main": [
+        [
+          {
+            "node": "Official Israeli career endpoints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Official Israeli career endpoints": {
+      "main": [
+        [
+          {
+            "node": "Split career endpoints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split career endpoints": {
+      "main": [
+        [
+          {
+            "node": "Fetch official company jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch official company jobs": {
+      "main": [
+        [
+          {
+            "node": "Filter & pick 3 serious new Israel jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & pick 3 serious new Israel jobs": {
+      "main": [
+        [
+          {
+            "node": "Fetch full official job details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch full official job details": {
+      "main": [
+        [
+          {
+            "node": "Normalize job details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read job alert emails (Gmail IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Read tracker for email alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read tracker for email alerts": {
+      "main": [
+        [
+          {
+            "node": "Extract jobs from LinkedIn & Drushim emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract jobs from LinkedIn & Drushim emails": {
+      "main": [
+        [
+          {
+            "node": "Normalize job details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing learning base": {
+      "main": [
+        [
+          {
+            "node": "Merge skill frequency & preserve status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge skill frequency & preserve status": {
+      "main": [
+        [
+          {
+            "node": "Upsert skill knowledge base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check match score >= 78%": {
+      "main": [
+        [
+          {
+            "node": "Log matching job to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log sub-78% job to tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Jerusalem",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [
+    {
+      "id": "37b8e4f8-881b-43f7-a7bd-6a0705e79def",
+      "name": "1. Scan Official Israeli Career Boards",
+      "nodeIds": [
+        "4a1df452-3659-4a08-81b8-bdac4544dc3d",
+        "9e946883-38f8-4262-9c60-87b7d7c0365e",
+        "08d471fc-05f3-4d0d-86b0-a98a42c03039",
+        "957fb6fd-b6fb-4585-b7e0-0c20a7338414",
+        "5370f96b-750c-44af-a63d-68df097c8048",
+        "0da57999-b4ab-457c-bbff-e1d66981fb57"
+      ],
+      "description": "קורא משרות שכבר נותחו מהגיליון, מושך דפי קריירה רשמיים של חברות הייטק בישראל ובוחר עד 3 משרות חדשות"
+    },
+    {
+      "id": "cd2abf99-e093-491f-a001-b4b7a78de2d6",
+      "name": "6. Parse LinkedIn & Drushim Email Alerts",
+      "nodeIds": [
+        "3ab08ac7-a4aa-4977-a40b-21cd58bdc56d",
+        "823590dc-9200-4c66-bc6b-031b71c4e6ea"
+      ],
+      "description": "מחלץ קישורי משרות מהתראות מייל של LinkedIn, Drushim, AllJobs ו-GotFriends ומסנן משרות שכבר נבדקו"
+    },
+    {
+      "id": "d6575008-51c1-4f74-b3d9-8c30752b43d6",
+      "name": "2. AI Job Match & Skill Check",
+      "nodeIds": [
+        "15703f5a-d0b0-4111-8368-513416b2e358",
+        "39d69f44-43dc-4026-a964-6c3d9f36ec92",
+        "9ac52c2a-534f-4d06-92d7-0bc5aac42dd1",
+        "7feb786b-ed83-4a86-a76c-592549964392"
+      ],
+      "description": "מנרמל משרות מדפי קריירה/מייל/טופס, מנתח ב-Gemini 3.5 Flash-Lite בהשהיה של 10 שניות ומאמת מיקום בישראל"
+    },
+    {
+      "id": "a9f038b9-b099-4050-8d9d-4a084023c4b0",
+      "name": "3. Update Skills Sheet",
+      "nodeIds": [
+        "2d5f407f-3013-4f6c-ad23-b400db552910",
+        "15df9e09-9fc3-49c5-b81c-ade66d840cc9",
+        "70e97f28-d46e-4319-a1b0-ca534351adda"
+      ],
+      "description": "קורא את מאגר הלמידה הקיים, שומר על סטטוס ידני (בתהליך/הושלם) וצובר מונה תדירות ביקוש בשוק לכל מיומנות"
+    },
+    {
+      "id": "77f28477-a2f4-4138-96ae-b9f3d3938959",
+      "name": "4. Save Jobs & Send Email Alerts",
+      "nodeIds": [
+        "4e35f513-84b8-4c68-92f2-7181afc5709c",
+        "1b0db558-cd4a-43df-953d-fd3555036782",
+        "fe450a7c-cf9f-4eeb-a84a-91f95f2563c8",
+        "7afeaf75-2fa2-4ac6-9b76-8f8287af76c0"
+      ],
+      "description": "מתעד כל משרה בגיליון המעקב, וב-78%+ התאמה למשרה רצינית (עד 3-4 שנות ניסיון) שולח מייל עם קישור ישיר לחברה"
+    },
+    {
+      "id": "aed2d6f9-5115-47ca-88c2-fff25942d023",
+      "name": "5. Weekly Skill Report",
+      "nodeIds": [
+        "835922b6-58b4-4aca-bcab-b7516f497969",
+        "6543c08b-ca07-420d-96ee-80ef82b451ba",
+        "f9732e12-9cac-42bc-bb45-21e614128d85",
+        "a7b0fe89-a5e9-45d6-802e-4d06ac8c303f",
+        "6e8a46c2-3811-4bb5-b9d0-e3332f891967",
+        "462dc54c-1331-485d-9444-7d5bc6a198fd"
+      ],
+      "description": "קורא את מאגר הלמידה מדי יום ראשון, מדרג מיומנויות לפי תדירות הופעה אמיתית בשוק ושולח דוח מיקוד שבועי"
+    }
+  ],
+  "tags": [
+    {
+      "updatedAt": "2026-12-03T17:27:32.415Z",
+      "createdAt": "2026-12-03T17:27:32.415Z",
+      "id": "Lt3yk7XsR6VSp6z1",
+      "name": "skill analyzer"
+    },
+    {
+      "updatedAt": "2026-12-03T17:27:32.424Z",
+      "createdAt": "2026-12-03T17:27:32.424Z",
+      "id": "bRVlb90U5MJelgQR",
+      "name": "place il"
+    },
+    {
+      "updatedAt": "2026-12-08T18:32:30.279Z",
+      "createdAt": "2026-12-08T18:32:30.279Z",
+      "id": "dMy2qifVAyYmHMiQ",
+      "name": "israel jobs"
+    },
+    {
+      "updatedAt": "2026-12-08T18:32:30.283Z",
+      "createdAt": "2026-12-08T18:32:30.283Z",
+      "id": "DuJHvRr8SmXUr3ea",
+      "name": "rss"
+    }
+  ]
+}
